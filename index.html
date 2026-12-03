@@ -292,6 +292,15 @@ header{box-shadow:none}
 html,body{overscroll-behavior-y:none}
 body{-webkit-tap-highlight-color:transparent;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom)}
 button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.jeuhead{flex:none;background:#FBE88A;color:#0F3D33;border:0;border-radius:999px;padding:8px 14px;min-height:42px;font-weight:700;order:3;cursor:pointer}
+@media (max-width:760px){.jeuhead span{display:none}}
+.jeu{margin:14px 0}
+.jeubtn{width:100%;display:flex;align-items:center;gap:14px;text-align:left;border:0;border-radius:18px;padding:16px 18px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#0F3D33,#12634D 60%,#1E7A5F);box-shadow:0 10px 24px -14px rgba(15,61,51,.8);position:relative;font:inherit}
+.jeuic{font-size:38px;line-height:1;flex:none;animation:jeuflot 3s ease-in-out infinite}
+@keyframes jeuflot{50%{transform:translateY(-4px) rotate(-6deg)}}
+.jeutx{display:flex;flex-direction:column;gap:4px}.jeutx strong{font-size:17px}.jeutx span{font-size:13.5px;opacity:.85;line-height:1.4}
+.jeun{position:absolute;top:-9px;right:12px;background:#FBE88A;color:#0F3D33;font-style:normal;font-weight:800;font-size:12px;padding:4px 10px;border-radius:999px}
+@media (prefers-reduced-motion:reduce){.jeuic{animation:none}}
 .fsbtn{flex:none;background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:8px 14px;min-height:42px;font-weight:600;order:4}
 .fsbtn[aria-pressed=true]{background:#fff;color:#1D2321}
 @media (max-width:760px){.fsbtn{order:2}}
@@ -326,6 +335,7 @@ button{-webkit-user-select:none;user-select:none;touch-action:manipulation}
   <button class="burger" id="burger" aria-label="Ouvrir le menu des cours" aria-expanded="false" aria-controls="drawer"><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Cours</button>
   <h1><button class="home" id="home">Cursus</button></h1>
   <button class="fsbtn" id="fsBtn" hidden aria-pressed="false">Plein écran</button>
+  <button class="jeuhead" id="jeuHead" aria-label="Ouvrir Tissa Cards, le jeu de cartes de la classe">🎴<span> Jeu</span></button>
   <input class="search" id="q" type="search" aria-label="Chercher dans mes cours" placeholder="Chercher dans mes cours">
 </div></header>
 <div class="overlay" id="overlay"></div>
@@ -550,8 +560,15 @@ function setMenu(open,searching){
   if(open&&!searching)$('closeMenu').focus({preventScroll:true});
 }
 function goHome(){study=null;current=null;editing=null;setMenu(false);render();window.scrollTo(0,0)}
+/* Tissa Cards : le jeu de cartes de la classe (hébergé sur tissaweb.fr, monde réservé à Cursus) */
+function jeuVus(){try{return JSON.parse(window.localStorage.getItem('cursus-vus')||'[]')}catch(e){return[]}}
+function jeuEnvoyes(){try{return JSON.parse(window.localStorage.getItem('cursus-vus-jeu')||'[]')}catch(e){return[]}}
+function jeuNote(id){const l=jeuVus();if(!l.includes(id)){l.push(id);try{window.localStorage.setItem('cursus-vus',JSON.stringify(l))}catch(e){}}}
+function jeuOuvre(){const v=jeuVus();try{window.localStorage.setItem('cursus-vus-jeu',JSON.stringify(v))}catch(e){}window.location.href='https://tissaweb.fr/alternance/?cursus=1&vus='+encodeURIComponent(v.join(','))+'#cartes'}
+function jeuHtml(){const n=jeuVus().filter(x=>!jeuEnvoyes().includes(x)).length;
+  return `<section class="jeu"><button class="jeubtn" id="jeuBtn"><span class="jeuic" aria-hidden="true">🎴</span><span class="jeutx"><strong>Tissa Cards, le jeu de la classe</strong><span>Ouvre des boosters, complète ta collection, échange et combats avec la classe. 2 boosters offerts chaque jour, +1 pour chaque nouveau cours ouvert.</span></span>${n?`<em class="jeun">+${n} booster${n>1?'s':''} à récupérer</em>`:''}</button></section>`}
 function goTo(id,part){
-  study=null;current=id;editing=null;try{window.localStorage.setItem('cursus-dernier',id)}catch(e){}setMenu(false);render();
+  study=null;current=id;editing=null;try{window.localStorage.setItem('cursus-dernier',id)}catch(e){}jeuNote(id);setMenu(false);render();
   if(part===undefined){window.scrollTo(0,0);return}
   const h=document.querySelectorAll('#cb h3')[part];if(h)h.scrollIntoView();
 }
@@ -721,6 +738,7 @@ function renderHome(s){
       const errs=cardsOf(list).filter(f=>weak[f.q]).length,todo=list.find(c=>courseNum(c)>0&&!done[c.id]);
       const nx=errs?{a:'erreurs',t:errs>1?`Revoir tes ${errs} erreurs`:'Revoir ton erreur',d:'Ce sont les questions que tu as ratées.'}:todo?{a:'cours',t:todo.title,d:'Le prochain cours que tu n\'as pas encore marqué comme revu.'}:{a:'controle',t:'Faire un contrôle blanc',d:'Tous tes cours sont revus : teste-toi.'};
       h+=`<section class="nextstep"><p class="subjecthead">À faire maintenant</p><button id="nextBtn"><strong>${esc(nx.t)}</strong><span>${esc(nx.d)}</span></button></section>`;
+      h+=jeuHtml();
       var nextAct=nx,nextTodo=todo;
     }
     if(!query){
@@ -731,6 +749,7 @@ function renderHome(s){
   }
   s.className='homeview';s.innerHTML=h;
   if($('diagBtn'))$('diagBtn').onclick=()=>{study={mode:'diagnostic',back:null};render();window.scrollTo(0,0)};
+  if($('jeuBtn'))$('jeuBtn').onclick=jeuOuvre;
   if($('nextBtn'))$('nextBtn').onclick=()=>{
     if(nextAct.a==='cours')goTo(nextTodo.id);
     else{const l=nextAct.a==='controle'?list.filter(c=>c.subject===list[0].subject):list;startStudy(l,nextAct.a==='controle'?l[0].subject:'Toutes les matières',subjClass(l[0]),nextAct.a)}};
@@ -918,6 +937,7 @@ window.addEventListener('online',()=>{$('status').textContent='';sync()});
 
 // Plein écran (Safari sur iPad, Chrome et appli PC). Inutile depuis l'icône de l'écran d'accueil, qui s'ouvre déjà sans barre.
 (function(){
+  $('jeuHead').onclick=jeuOuvre;
   const d=document,el=d.documentElement,b=$('fsBtn');
   const installed=window.navigator.standalone===true||window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches;
   const req=el.requestFullscreen||el.webkitRequestFullscreen,exit=d.exitFullscreen||d.webkitExitFullscreen;
